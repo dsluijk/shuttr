@@ -9,8 +9,6 @@ import z from "zod";
 
 import { PhotoType } from "~~/server/database/schema/photo";
 
-const MAX_SIZE = 50 * 1024 * 1024;
-
 dayjs.extend(customParseFormat);
 dayjs.extend(timezone);
 dayjs.extend(utc);
@@ -40,7 +38,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const contentLength = Number(getRequestHeader(event, "content-length"));
-  if (contentLength > MAX_SIZE) {
+  if (contentLength > MAX_PHOTO_SIZE) {
     throw createError({
       statusCode: 413,
       statusMessage: "Image too large",
@@ -70,19 +68,28 @@ export default defineEventHandler(async (event) => {
   );
   if (existingPhotos.length > 0) {
     throw createError({
-      statusCode: 400,
+      statusCode: 409,
       statusMessage: "Image is already in album",
     });
   }
 
-  const metadata = await timings.time("decode", () => sharp(data).metadata());
+  let metadata;
+  try {
+    metadata = await timings.time("decode", () => sharp(data).metadata());
+  } catch {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Invalid image uploaded",
+    });
+  }
+
   const { width, height } = metadata.autoOrient;
   const { format } = metadata;
   const size = metadata.size ?? data.byteLength;
 
-  if (size > MAX_SIZE) {
+  if (size > MAX_PHOTO_SIZE) {
     throw createError({
-      statusCode: 400,
+      statusCode: 413,
       statusMessage: "Image too large",
     });
   }
