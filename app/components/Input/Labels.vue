@@ -30,6 +30,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { FetchError } from "ofetch";
 import type { LabelModel } from "~/composables/useLabels";
 
 const { creatable = false } = defineProps<{
@@ -40,6 +41,7 @@ const { creatable = false } = defineProps<{
 const model = defineModel<string[]>({ default: () => [] });
 
 const { labels, loading, create } = await useLabels();
+const toast = useToast();
 
 const selected = computed<LabelModel[]>({
   get: () => labels.value.filter((label) => model.value.includes(label.id)),
@@ -47,7 +49,22 @@ const selected = computed<LabelModel[]>({
 });
 
 const createSelected = async (title: string) => {
-  const created = await create(title);
+  let created: LabelModel | undefined;
+  try {
+    created = await create(title);
+  } catch (error) {
+    console.error(error);
+    toast.add({
+      title: "Label not created",
+      description:
+        (error as FetchError)?.data?.message
+        ?? `The label "${title}" could not be created.`,
+      icon: "i-lucide-tag",
+      color: "error",
+    });
+    return;
+  }
+
   if (!created) return;
 
   model.value = [...model.value, created.id];

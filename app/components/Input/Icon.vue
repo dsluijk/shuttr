@@ -10,6 +10,7 @@
     variant="soft"
     class="w-full"
     virtualize
+    :clear="props.clearable"
     @update:open="onOpen"
   />
 </template>
@@ -18,6 +19,7 @@
 const props = withDefaults(
   defineProps<{
     collections?: ("lucide" | "simple-icons")[];
+    clearable?: boolean;
   }>(),
   {
     collections: () => ["lucide"],

@@ -6,7 +6,7 @@
       icon="i-lucide-tags"
     >
       <template #links>
-        <LabelCreateModal @create="newLabel" />
+        <LabelModal @save="saveLabel" />
       </template>
     </UPageHeader>
 
@@ -27,7 +27,7 @@
             v-model:columnVisibility="columnVisibility"
             :data="orderedLabels"
             :columns="columns"
-            :loading="status === 'pending'"
+            :loading="loading"
             :meta="{ class: { tr: rowClass } }"
           >
             <template #drag-cell="{ row }">
@@ -59,15 +59,19 @@
 
             <template #actions-cell="{ row }">
               <UFieldGroup>
-                <UButton
-                  icon="i-lucide-pencil"
-                  color="neutral"
-                  variant="soft"
-                  size="sm"
-                  disabled
+                <LabelModal
+                  :label="row.original"
+                  @save="saveLabel"
                 >
-                  Edit
-                </UButton>
+                  <UButton
+                    icon="i-lucide-pencil"
+                    color="neutral"
+                    variant="soft"
+                    size="sm"
+                  >
+                    Edit
+                  </UButton>
+                </LabelModal>
 
                 <UModal
                   title="Are you sure?"
@@ -116,7 +120,7 @@
 
 <script setup lang="ts">
 import type { TableColumn, TableRow } from "@nuxt/ui";
-import type { label } from "~~/server/database/schema/label";
+import type { LabelModel } from "~/composables/useLabels";
 import { editLabels } from "~~/shared/utils/abilities";
 
 useSeoMeta({
@@ -129,11 +133,10 @@ useSeoMeta({
 await authorize(editLabels);
 const toast = useToast();
 
-const { data: labels, status } = await useFetch("/api/labels", { deep: true });
-type LabelData = NonNullable<typeof labels.value>[number];
+const { labels, loading } = await useLabels();
 
 const orderedLabels = computed({
-  get: () => labels.value ?? [],
+  get: () => labels.value,
   set: (value) => {
     labels.value = value;
   },
@@ -153,7 +156,7 @@ const columnVisibility = ref({
   style: false,
 });
 
-const columns: TableColumn<LabelData>[] = [
+const columns: TableColumn<LabelModel>[] = [
   {
     id: "drag",
     header: "",
@@ -182,15 +185,14 @@ const columns: TableColumn<LabelData>[] = [
   },
 ];
 
-const newLabel = (createdLabel: typeof label.$inferSelect) => {
-  if (!labels.value) return;
+const saveLabel = (savedLabel: LabelModel) => {
+  const index = labels.value.findIndex((label) => label.id === savedLabel.id);
 
-  labels.value.push(createdLabel);
+  if (index === -1) labels.value.push(savedLabel);
+  else labels.value[index] = savedLabel;
 };
 
-const deleteLabel = async (row: TableRow<LabelData>, close: () => void) => {
-  if (!labels.value) return;
-
+const deleteLabel = async (row: TableRow<LabelModel>, close: () => void) => {
   const id = row.getValue("id");
   await useRequestFetch()(`/api/labels/${id}`, {
     method: "DELETE",
