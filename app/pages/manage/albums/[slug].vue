@@ -132,23 +132,21 @@
 
       <UFileUpload
         v-model="files"
-        label="Drop your image here to upload"
-        description="JPG (max. 50MB)"
+        label="Drop your images here to upload"
+        :description="`JPG (max. ${useDataSize(MAX_PHOTO_SIZE)} each)`"
         icon="i-lucide-image-plus"
         accept="image/jpg,image/jpeg"
-        layout="list"
         size="xl"
-        :fileDelete="false"
+        :preview="false"
         class="w-full"
         multiple
-        :ui="{
-          files: 'max-h-64 overflow-y-auto bg-elevated/50 p-2 rounded-lg',
-        }"
-      >
-        <template #file-leading>
-          <span />
-        </template>
-      </UFileUpload>
+        @reject="onReject"
+      />
+
+      <PhotoUploadQueue
+        v-if="uploads.entries.value.length > 0"
+        :uploads="uploads"
+      />
 
       <UBlogPosts
         v-if="photos.length > 0"
@@ -252,9 +250,7 @@
 
 <script setup lang="ts">
 import * as z from "zod";
-import pLimit from "p-limit";
 import type { ButtonProps, FormSubmitEvent } from "@nuxt/ui";
-import type { FetchError } from "ofetch";
 import type { DateRange } from "reka-ui";
 import { CalendarDate, fromDate } from "@internationalized/date";
 
@@ -366,49 +362,51 @@ const updateAlbum = async (event: FormSubmitEvent<SchemaOut>) => {
   };
 };
 
-const limit = pLimit(2);
+type Photo = NonNullable<typeof album.value>["photos"][number];
+
 const files = ref<File[]>([]);
-const uploaded = ref(0);
 
-const uploadFile = async (file: File) => {
-  if (!album.value) return;
-
-  try {
-    const uploadedPhoto = await useRequestFetch()(
-      `/api/albums/${album.value.slug}/photo`,
-      {
-        method: "POST",
-        retry: 2,
-        query: { filename: file.name },
-        headers: { "content-type": file.type || "application/octet-stream" },
-        body: file,
-      },
-    );
-
-    if (uploadedPhoto) {
-      album.value.photos.push(uploadedPhoto);
-      uploaded.value++;
+const uploads = usePhotoUploads<Photo>({
+  url: () => `/api/albums/${album.value?.slug}/photo`,
+  onUploaded: (photo) => album.value?.photos.push(photo),
+  onSettled: ({ done, failed, skipped }) => {
+    if (failed > 0) {
+      toast.add({
+        title: "Some uploads failed",
+        description: `${failed} of ${done + failed + skipped} photos could not be uploaded. See the upload list for details.`,
+        icon: "i-lucide-image-off",
+        color: "error",
+      });
+    } else if (done > 0) {
+      toast.add({
+        title: "Photos uploaded",
+        description: `${done} ${done === 1 ? "photo has" : "photos have"} been added to the album.`,
+        icon: "i-lucide-image-up",
+        color: "success",
+      });
     }
-  } catch (error) {
-    console.error(error);
-    const reason = (error as FetchError)?.data?.statusMessage;
-
-    toast.add({
-      title: "Upload failed",
-      description: `"${file.name}" could not be uploaded${reason ? `: ${reason}` : "."}`,
-      icon: "i-lucide-image-off",
-      color: "error",
-    });
-  } finally {
-    files.value = files.value.filter((listFile) => file !== listFile);
-  }
-};
-
-watchArray(files, (_newFiles, _oldFiles, added) => {
-  for (const newFile of added) {
-    limit(() => uploadFile(newFile));
-  }
+  },
 });
+
+// The dropzone only collects files; the upload queue takes it from there.
+watch(files, (newFiles) => {
+  if (newFiles.length === 0) return;
+
+  uploads.add(newFiles);
+  files.value = [];
+});
+
+const onReject = (rejected: File[]) => {
+  const names = rejected.slice(0, 3).map((file) => `"${file.name}"`);
+  if (rejected.length > 3) names.push(`${rejected.length - 3} more`);
+
+  toast.add({
+    title: "Unsupported files",
+    description: `Only JPG photos can be uploaded. Skipped ${names.join(", ")}.`,
+    icon: "i-lucide-image-off",
+    color: "warning",
+  });
+};
 
 const setCoverPhoto = async (photoId: string) => {
   if (!album.value) return;
