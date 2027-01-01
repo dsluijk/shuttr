@@ -26,6 +26,17 @@ export const listUsers = defineAbility((user: User) => {
   return deny();
 });
 
+// Admins cannot delete their own account, so there is always an admin left.
+export const manageUser = defineAbility(
+  (user: User, target: Pick<User, "id">) => {
+    if (atLeastRole(UserRole.ADMIN, user.role) && user.id !== target.id) {
+      return allow();
+    }
+
+    return deny();
+  },
+);
+
 export const editSettings = defineAbility((user: User) => {
   if (atLeastRole(UserRole.ADMIN, user.role)) {
     return allow();
