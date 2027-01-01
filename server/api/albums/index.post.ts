@@ -82,12 +82,16 @@ export default defineEventHandler(async (event) => {
             (existing) => albumLabel.labelId === existing.id,
           ),
         }))
-        .sort((a, b) =>
-          a.label && b.label
-            ? a.label.ordering - b.label.ordering
+        .sort((a, b) => {
+          if (!a.label || !b.label) {
+            return 0;
+          }
+
+          return (
+            a.label.ordering - b.label.ordering
             || a.label.title.localeCompare(b.label.title)
-            : 0,
-        ),
+          );
+        }),
     };
   });
 });
