@@ -33,7 +33,7 @@ Basic setup is done through environmental variables.
 
 | **Variable**                            | **Default** | **Required** | **Description**                                                                                                |
 | --------------------------------------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------------------- |
-| `NUXT_SESSION_PASSWORD`                 | _None_      | YES          | Secret used to secure sessions. Should be at least 32 bytes and private.                                       |
+| `NUXT_APP_SECRET`                       | _None_      | YES          | Root secret of the app, used to secure sessions. At least 32 characters, e.g. `openssl rand -base64 32`.       |
 | `DATABASE_HOST`                         | `localhost` | NO           | Host of the Postgres database.                                                                                 |
 | `DATABASE_PORT`                         | `5432`      | NO           | Port of the Postgres database.                                                                                 |
 | `DATABASE_USER`                         | _None_      | NO           | User of the Postgres database.                                                                                 |

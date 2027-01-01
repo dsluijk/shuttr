@@ -1,4 +1,4 @@
-import type { H3Event } from "h3";
+import { createError, type RequestEvent } from "nuxt/server";
 import { eq, sql } from "drizzle-orm";
 
 import type { UserRole } from "../database/schema/user";
@@ -14,7 +14,7 @@ interface OAuthCallbackUser {
 // Helper function to handle OAuth callbacks.
 // This ensures the user and provider exists in the database, and sets the session data correctly.
 export const handleOAuthCallback = async (
-  event: H3Event,
+  event: RequestEvent,
   providerUsed: ProviderEnum,
   oauthUser: OAuthCallbackUser,
   defaultRole: UserRole,
@@ -22,7 +22,7 @@ export const handleOAuthCallback = async (
 ) => {
   if (requireVerifiedEmail && !oauthUser.email_verified) {
     throw createError({
-      statusCode: 403,
+      status: 403,
       message: "Your email is not verified by the provider.",
       data: { sub: oauthUser.sub, provider: providerUsed },
     });
@@ -55,7 +55,7 @@ export const handleOAuthCallback = async (
 
       if (userCreateResult.length !== 1 || userCreateResult[0] === undefined) {
         throw createError({
-          statusCode: 500,
+          status: 500,
           message: "The user account cannot be created.",
         });
       }
@@ -75,7 +75,7 @@ export const handleOAuthCallback = async (
 
     if (providerCreateResult.length !== 1) {
       throw createError({
-        statusCode: 500,
+        status: 500,
         message: "The user account provider cannot be created.",
       });
     }

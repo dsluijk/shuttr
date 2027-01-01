@@ -1,5 +1,7 @@
 export default defineEventHandler(async (event) => {
   const { oauth } = useRuntimeConfig(event);
+  const authentik = useProviderSettings("authentik");
+  const keycloak = useProviderSettings("keycloak");
 
   return {
     develop: {
@@ -8,7 +10,7 @@ export default defineEventHandler(async (event) => {
       active: Boolean(import.meta.dev),
     },
     authentik: {
-      displayName: oauth.authentik.displayName ?? "Authentik",
+      displayName: authentik.displayName ?? "Authentik",
       icon: "authentik",
       active:
         !!oauth.authentik.domain
@@ -16,7 +18,7 @@ export default defineEventHandler(async (event) => {
         && !!oauth.authentik.clientSecret,
     },
     keycloak: {
-      displayName: oauth.keycloak.displayName ?? "Keycloak",
+      displayName: keycloak.displayName ?? "Keycloak",
       icon: "keycloak",
       active:
         !!oauth.keycloak.serverUrl
