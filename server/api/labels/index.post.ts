@@ -24,7 +24,17 @@ export default defineEventHandler(async (event) => {
       color: body.color,
       ordering: (last?.ordering ?? -1) + 1,
     })
-    .returning();
+    .returning()
+    .catch((error) => {
+      if (isUniqueViolation(error)) {
+        throw createError({
+          statusCode: 409,
+          message: "A label with this title already exists",
+        });
+      }
+
+      throw error;
+    });
 
   if (result.length !== 1) {
     throw createError({
@@ -42,6 +52,6 @@ const bodySchema = z.object({
     .min(2, "Must be at least 2 characters")
     .max(24, "Cannot be longer than 24 characters"),
   style: z.enum(LabelStyle),
-  icon: iconValidator(["lucide"]).optional(),
-  color: readableColorValidator().optional(),
+  icon: iconValidator(["lucide"]).nullish(),
+  color: readableColorValidator().nullish(),
 });
