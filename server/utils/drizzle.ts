@@ -13,10 +13,10 @@ const getClientConfig = () => {
   } else {
     return {
       host: process.env.DATABASE_HOST || "localhost",
-      port: Number(process.env.DATABASE_HOST) || 5432,
+      port: Number(process.env.DATABASE_PORT) || 5432,
       user: process.env.DATABASE_USER || undefined,
       password: process.env.DATABASE_PASSWORD || undefined,
-      database: process.env.DATABASE_DB || "drizzle",
+      database: process.env.DATABASE_DB || "shuttr",
       ssl: process.env.DATABASE_SSL === "true",
     };
   }

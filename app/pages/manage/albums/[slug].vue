@@ -2,7 +2,7 @@
   <div v-if="album">
     <UPageHeader
       :title="album.title"
-      headline="Editting Album"
+      headline="Editing Album"
       :links="actions"
     >
       <template #description>
@@ -133,9 +133,9 @@
       <UFileUpload
         v-model="files"
         label="Drop your image here to upload"
-        description="PNG or JPG (max. 50MB)"
+        description="JPG (max. 50MB)"
         icon="i-lucide-image-plus"
-        accept="image/png,image/jpg,image/jpeg"
+        accept="image/jpg,image/jpeg"
         layout="list"
         size="xl"
         :fileDelete="false"
@@ -254,6 +254,7 @@
 import * as z from "zod";
 import pLimit from "p-limit";
 import type { ButtonProps, FormSubmitEvent } from "@nuxt/ui";
+import type { FetchError } from "ofetch";
 import type { DateRange } from "reka-ui";
 import { CalendarDate, fromDate } from "@internationalized/date";
 
@@ -313,7 +314,7 @@ const visibilityOptions = ref([
 const schema = z.object({
   title: z
     .string("A title is required")
-    .min(2, "Must be at least 4 characters")
+    .min(2, "Must be at least 2 characters")
     .max(64, "Cannot be longer than 64 characters"),
   description: z
     .string("You must specify a description")
@@ -372,21 +373,34 @@ const uploaded = ref(0);
 const uploadFile = async (file: File) => {
   if (!album.value) return;
 
-  const uploadedPhoto = await useRequestFetch()(
-    `/api/albums/${album.value.slug}/photo`,
-    {
-      method: "POST",
-      retry: 2,
-      query: { filename: file.name },
-      headers: { "content-type": file.type || "application/octet-stream" },
-      body: file,
-    },
-  );
+  try {
+    const uploadedPhoto = await useRequestFetch()(
+      `/api/albums/${album.value.slug}/photo`,
+      {
+        method: "POST",
+        retry: 2,
+        query: { filename: file.name },
+        headers: { "content-type": file.type || "application/octet-stream" },
+        body: file,
+      },
+    );
 
-  if (uploadedPhoto) {
+    if (uploadedPhoto) {
+      album.value.photos.push(uploadedPhoto);
+      uploaded.value++;
+    }
+  } catch (error) {
+    console.error(error);
+    const reason = (error as FetchError)?.data?.statusMessage;
+
+    toast.add({
+      title: "Upload failed",
+      description: `"${file.name}" could not be uploaded${reason ? `: ${reason}` : "."}`,
+      icon: "i-lucide-image-off",
+      color: "error",
+    });
+  } finally {
     files.value = files.value.filter((listFile) => file !== listFile);
-    album.value.photos.push(uploadedPhoto);
-    uploaded.value++;
   }
 };
 
@@ -448,7 +462,7 @@ const deletePhoto = async (photoId: string) => {
   toast.add({
     title: "Photo Deleted",
     description: "The selected photo has been deleted.",
-    icon: "i-lucide-thras",
+    icon: "i-lucide-trash",
     color: "error",
   });
 };

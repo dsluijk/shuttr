@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import exifReader from "exifreader";
 import sharp from "sharp";
 import dayjs from "dayjs";
@@ -151,9 +152,22 @@ export default defineEventHandler(async (event) => {
 
   const photo = result[0];
   const storage = useStorage();
-  await timings.time("store", () =>
-    storage.setItemRaw(storedKey(album.id, photo.id, "original"), data),
-  );
+  try {
+    await timings.time("store", () =>
+      storage.setItemRaw(storedKey(album.id, photo.id, "original"), data),
+    );
+  } catch (e) {
+    // Don't leave a row behind without its file.
+    console.error(`Failed to store photo ${photo.id}!`);
+    console.error(e);
+    await db.delete(tables.photo).where(eq(tables.photo.id, photo.id));
+    await removePhotoFiles(album.id, photo.id);
+
+    throw createError({
+      statusCode: 500,
+      statusMessage: "Failed to store photo",
+    });
+  }
 
   event.waitUntil(
     storeDerivatives(album.id, photo.id, data).catch((e) => {

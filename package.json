@@ -49,6 +49,7 @@
     "@iconify-json/simple-icons": "^1.2.108",
     "@nuxt/devtools": "4.4.0",
     "@nuxt/eslint": "^1.17.0",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/wcag-contrast": "^3.0.3",
     "dotenv": "^17.4.2",

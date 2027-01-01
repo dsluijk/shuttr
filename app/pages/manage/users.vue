@@ -71,7 +71,7 @@ const { data: providerData } = await useFetch("/api/auth");
 type UserData = NonNullable<typeof data.value>[number];
 
 const roleProps = {
-  user: { color: "info" } as const,
+  guest: { color: "info" } as const,
   publisher: { color: "warning" } as const,
   admin: { color: "error" } as const,
 } as const;

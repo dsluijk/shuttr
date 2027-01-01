@@ -134,6 +134,30 @@ export const createThumbHash = async (input: SharpInput): Promise<string> => {
   );
 };
 
+// Best-effort removal of all stored files of a photo, failures are only logged.
+export const removePhotoFiles = async (
+  album: string,
+  photo: string,
+): Promise<void> => {
+  const storage = useStorage();
+
+  for (const storageKey of [
+    storedKey(album, photo, "large"),
+    storedKey(album, photo, "original"),
+    storedKey(album, photo, "thumb"),
+    cacheKey(album, photo, "thumb"),
+  ]) {
+    try {
+      if (await storage.has(storageKey)) {
+        await storage.remove(storageKey);
+      }
+    } catch (e) {
+      console.error(`Failed to remove ${storageKey}!`);
+      console.error(e);
+    }
+  }
+};
+
 export const storeDerivatives = async (
   album: string,
   photo: string,

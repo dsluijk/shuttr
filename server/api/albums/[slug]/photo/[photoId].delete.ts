@@ -23,7 +23,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const photo = await db.query.photo.findFirst({
-    where: (photo, { eq }) => eq(photo.id, photoId),
+    where: (photo, { and, eq }) =>
+      and(eq(photo.id, photoId), eq(photo.album, album.id)),
     columns: {
       location: false,
     },
@@ -36,29 +37,19 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  if (album.coverPhoto === photo.id) {
-    await db
-      .update(tables.album)
-      .set({ coverPhoto: null })
-      .where(eq(tables.album.id, album.id));
-  }
-
-  const storage = useStorage();
-
-  for (const storageKey of [
-    storedKey(album.id, photo.id, "large"),
-    storedKey(album.id, photo.id, "original"),
-    storedKey(album.id, photo.id, "thumb"),
-    cacheKey(album.id, photo.id, "thumb"),
-  ]) {
-    if (!(await storage.has(storageKey))) {
-      continue;
+  await db.transaction(async (tx) => {
+    if (album.coverPhoto === photo.id) {
+      await tx
+        .update(tables.album)
+        .set({ coverPhoto: null })
+        .where(eq(tables.album.id, album.id));
     }
 
-    await storage.remove(storageKey);
-  }
+    await tx.delete(tables.photo).where(eq(tables.photo.id, photo.id));
+  });
 
-  await db.delete(tables.photo).where(eq(tables.photo.id, photo.id));
+  // The files are removed after the row, a failure here only leaves orphaned files.
+  await removePhotoFiles(album.id, photo.id);
   return;
 });
 
