@@ -80,7 +80,7 @@ services:
       rustfs-init:
         condition: service_completed_successfully
     ports:
-      - 80:80
+      - 80:8080
     environment:
       NUXT_APP_SECRET: SHUTTRSHUTTRSHUTTRSHUTTRSHUTTRSHUTTR
       DATABASE_HOST: postgres

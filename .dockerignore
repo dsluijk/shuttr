@@ -1,0 +1,23 @@
+# Installed and built inside the image
+node_modules
+.output
+.nuxt
+.nitro
+.cache
+.data
+dist
+result
+
+# Local secrets and data
+.env
+.env.*
+!.env.example
+/storage
+/testfiles
+
+# Not needed for the build
+.git
+.github
+.claude
+.history
+*.log
