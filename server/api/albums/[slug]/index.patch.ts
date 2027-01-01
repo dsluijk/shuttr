@@ -80,56 +80,54 @@ export default defineEventHandler(async (event) => {
     }
     const updatedAlbum = result[0];
 
-    await tx
-      .delete(tables.albumLabels)
-      .where(
-        and(
-          ...(body.labels?.map((labelId) =>
-            not(eq(tables.albumLabels.labelId, labelId)),
-          ) ?? []),
-          eq(tables.albumLabels.albumId, updatedAlbum.id),
-        ),
-      );
+    // Only sync the labels when they are given, otherwise they are left as-is.
+    if (body.labels !== undefined) {
+      await tx
+        .delete(tables.albumLabels)
+        .where(
+          and(
+            ...body.labels.map((labelId) =>
+              not(eq(tables.albumLabels.labelId, labelId)),
+            ),
+            eq(tables.albumLabels.albumId, updatedAlbum.id),
+          ),
+        );
 
-    let albumLabels = await tx.query.albumLabels.findMany({
-      where: (albumLabels, { eq }) => eq(albumLabels.albumId, updatedAlbum.id),
-    });
+      const currentLabels = await tx.query.albumLabels.findMany({
+        where: (albumLabels, { eq }) =>
+          eq(albumLabels.albumId, updatedAlbum.id),
+      });
 
-    const newLabels = [];
-    for (const selectedLabel of selectedLabels) {
-      if (albumLabels.find(({ labelId }) => labelId == selectedLabel.id)) {
-        continue;
+      const newLabels = [];
+      for (const selectedLabel of selectedLabels) {
+        if (currentLabels.find(({ labelId }) => labelId == selectedLabel.id)) {
+          continue;
+        }
+
+        newLabels.push({
+          albumId: updatedAlbum.id,
+          labelId: selectedLabel.id,
+        });
       }
 
-      newLabels.push({
-        albumId: updatedAlbum.id,
-        labelId: selectedLabel.id,
-      });
+      if (newLabels.length > 0) {
+        await tx.insert(tables.albumLabels).values(newLabels);
+      }
     }
 
-    if (newLabels.length > 0) {
-      const newAlbumLabels = await tx
-        .insert(tables.albumLabels)
-        .values(newLabels)
-        .returning();
-      albumLabels = albumLabels.concat(newAlbumLabels);
-    }
+    const albumLabels = await tx.query.albumLabels.findMany({
+      where: (albumLabels, { eq }) => eq(albumLabels.albumId, updatedAlbum.id),
+      with: { label: true },
+    });
 
     return {
       ...updatedAlbum,
       cover: album.cover,
-      albumLabels: albumLabels
-        .map((albumLabel) => ({
-          ...albumLabel,
-          label: selectedLabels.find(
-            (selected) => albumLabel.labelId === selected.id,
-          ) as typeof tables.label.$inferSelect,
-        }))
-        .sort(
-          (a, b) =>
-            a.label.ordering - b.label.ordering
-            || a.label.title.localeCompare(b.label.title),
-        ),
+      albumLabels: albumLabels.sort(
+        (a, b) =>
+          a.label.ordering - b.label.ordering
+          || a.label.title.localeCompare(b.label.title),
+      ),
     };
   });
 });

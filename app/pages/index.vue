@@ -233,6 +233,7 @@ const searchQuery = reactive({
   search: "",
   labels: [] as string[],
 });
+const debouncedSearch = refDebounced(toRef(searchQuery, "search"), 300);
 
 const albums = useState<
   Awaited<ReturnType<typeof $fetch<unknown, "/api/albums">>>
@@ -241,7 +242,12 @@ const hasMore = useState(() => true);
 
 const fetchNextAlbums = async () => {
   const newAlbums = await useRequestFetch()("/api/albums", {
-    query: { ...searchQuery, offset: albums.value.length, limit: 20 },
+    query: {
+      search: debouncedSearch.value,
+      labels: searchQuery.labels,
+      offset: albums.value.length,
+      limit: 20,
+    },
   });
 
   if (newAlbums.length < 20) {
@@ -260,11 +266,15 @@ const { reset: resetAlbums } = useInfiniteScroll(
   },
 );
 
-watch(searchQuery, () => {
-  albums.value = [];
-  hasMore.value = true;
-  resetAlbums();
-});
+watch(
+  [debouncedSearch, () => searchQuery.labels],
+  () => {
+    albums.value = [];
+    hasMore.value = true;
+    resetAlbums();
+  },
+  { deep: true },
+);
 
 await callOnce(async () => fetchNextAlbums());
 </script>

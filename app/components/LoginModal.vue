@@ -46,9 +46,10 @@ const providers = computed(() =>
 );
 
 const quickOpen = async () => {
-  if (providers.value !== undefined && providers.value[0] !== undefined) {
+  const [provider] = providers.value;
+  if (providers.value.length === 1 && provider !== undefined) {
     // There is only one provider, so we will start the flow immediately.
-    await navigateTo(providers.value[0].to, { external: true });
+    await navigateTo(provider.to, { external: true });
   } else {
     open.value = true;
   }

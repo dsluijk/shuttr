@@ -15,5 +15,8 @@ const settings = useSettings();
 
 useHead(() => ({
   titleTemplate: `%s - ${settings.value.title}`,
+  htmlAttrs: {
+    lang: "en",
+  },
 }));
 </script>

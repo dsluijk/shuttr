@@ -82,6 +82,16 @@ export default defineNuxtConfig({
     },
   },
 
+  typescript: {
+    // drizzle-kit's config runs in Node but isn't part of any Nuxt tsconfig by default.
+    nodeTsConfig: {
+      include: ["../drizzle.config.ts"],
+      compilerOptions: {
+        types: ["node"],
+      },
+    },
+  },
+
   eslint: {
     config: {
       stylistic: {

@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
 
   const { search, labels, limit, offset, unpublished, status } =
     await getValidatedQuery(event, querySchema.parse);
+  const searchQuery = toPrefixQuery(search);
 
   if (unpublished) {
     await authorize(event, editAlbums);
@@ -52,8 +53,8 @@ export default defineEventHandler(async (event) => {
     .leftJoin(tables.label, eq(tables.label.id, tables.albumLabels.labelId))
     .where(
       and(
-        search && search.length > 0
-          ? sql`${tables.album.search} @@ to_tsquery('english', ${search} || ':*')`
+        searchQuery.length > 0
+          ? sql`${tables.album.search} @@ to_tsquery('english', ${searchQuery})`
           : sql`true`,
         !unpublished ? eq(tables.album.published, true) : undefined,
         status ? eq(tables.album.published, status === "published") : sql`true`,
@@ -87,10 +88,21 @@ const querySchema = z.object({
   limit: z.coerce.number().multipleOf(1).min(1).max(20).default(20),
   offset: z.coerce.number().multipleOf(1).nonnegative().default(0),
   search: z.string().max(60).optional(),
-  unpublished: z.coerce.boolean().default(false),
+  unpublished: z.stringbool().default(false),
   status: z.enum(["published", "draft"]).optional(),
   labels: z.preprocess(
     (val) => (typeof val === "string" ? [val] : val),
     z.array(z.cuid2()).max(4).default([]),
   ),
 });
+
+// Turns free text into a prefix match on every word, e.g. "hello wor" into
+// "hello:* & wor:*". Only letters and digits are kept, so the tsquery operators
+// can't end up in the query.
+const toPrefixQuery = (search: string | undefined): string => {
+  return (search ?? "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((term) => term.length > 0)
+    .map((term) => `${term}:*`)
+    .join(" & ");
+};

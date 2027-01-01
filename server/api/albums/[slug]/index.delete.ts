@@ -25,39 +25,25 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const storage = useStorage();
-  let photosDeleted = 0;
+  const { photoDelete, albumDelete } = await db.transaction(async (tx) => {
+    const photoDelete = await tx
+      .delete(tables.photo)
+      .where(eq(tables.photo.album, album.id));
+    const albumDelete = await tx
+      .delete(tables.album)
+      .where(eq(tables.album.id, album.id));
 
+    return { photoDelete, albumDelete };
+  });
+
+  // The files are removed after the rows, a failure here only leaves orphaned files.
   for (const photo of album.photos) {
-    for (const storageKey of [
-      storedKey(album.id, photo.id, "large"),
-      storedKey(album.id, photo.id, "original"),
-      storedKey(album.id, photo.id, "thumb"),
-      cacheKey(album.id, photo.id, "thumb"),
-    ]) {
-      if (!(await storage.has(storageKey))) {
-        continue;
-      }
-
-      await storage.remove(storageKey);
-    }
-
-    await db.delete(tables.photo).where(eq(tables.photo.id, photo.id));
-    photosDeleted++;
+    await removePhotoFiles(album.id, photo.id);
   }
-
-  const photoDelete = await db
-    .delete(tables.photo)
-    .where(eq(tables.photo.album, album.id));
-  photosDeleted += photoDelete.rowCount ?? 0;
-
-  const albumDelete = await db
-    .delete(tables.album)
-    .where(eq(tables.album.id, album.id));
 
   return {
     albumDeleted: (albumDelete.rowCount ?? 0) > 0,
-    deletedPhotos: photosDeleted,
+    deletedPhotos: photoDelete.rowCount ?? 0,
   };
 });
 

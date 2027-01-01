@@ -13,5 +13,7 @@ export default defineNitroPlugin(async () => {
   } catch (e) {
     console.error("Failed to execute migrations!");
     console.error(e);
+    // Don't keep running on a broken schema.
+    process.exit(1);
   }
 });
