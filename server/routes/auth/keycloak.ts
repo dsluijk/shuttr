@@ -1,43 +1,48 @@
+import {
+  createError,
+  defineEventHandler,
+  sendRedirect,
+  useRuntimeConfig,
+} from "nuxt/server";
+
 import { ProviderEnum } from "~~/server/database/schema/userProvider";
 import { UserRole } from "~~/server/database/schema/user";
 
-export default defineEventHandler(async (event) => {
-  const { oauth } = useRuntimeConfig(event);
+const oauthHandler = defineOAuthKeycloakEventHandler({
+  async onSuccess(event, { user: oauthUser }) {
+    const { groups } = useProviderSettings("keycloak");
+    let role = UserRole.GUEST;
 
-  if (
-    !(
-      oauth.keycloak.serverUrl
-      && oauth.keycloak.clientId
-      && oauth.keycloak.clientSecret
-      && oauth.keycloak.realm
-    )
-  ) {
+    if (
+      groups.publisher !== ""
+      && oauthUser.groups.includes(groups.publisher)
+    ) {
+      role = UserRole.PUBLISHER;
+    }
+
+    if (groups.admin !== "" && oauthUser.groups.includes(groups.admin)) {
+      role = UserRole.ADMIN;
+    }
+
+    await handleOAuthCallback(event, ProviderEnum.KEYCLOAK, oauthUser, role);
+    return sendRedirect(event, "/");
+  },
+});
+
+export default defineEventHandler((event) => {
+  const { keycloak } = useRuntimeConfig().oauth;
+
+  if (!(
+    keycloak.serverUrl
+    && keycloak.clientId
+    && keycloak.clientSecret
+    && keycloak.realm
+  )) {
     throw createError({
-      statusCode: 403,
-      statusMessage: "Authentication method not available.",
+      status: 403,
+      statusText: "Authentication method not available.",
     });
   }
 
-  return defineOAuthKeycloakEventHandler({
-    async onSuccess(event, { user: oauthUser }) {
-      let role = UserRole.GUEST;
-
-      if (
-        oauth.keycloak.groups.publisher !== ""
-        && oauthUser.groups.includes(oauth.keycloak.groups.publisher)
-      ) {
-        role = UserRole.PUBLISHER;
-      }
-
-      if (
-        oauth.keycloak.groups.admin !== ""
-        && oauthUser.groups.includes(oauth.keycloak.groups.admin)
-      ) {
-        role = UserRole.ADMIN;
-      }
-
-      await handleOAuthCallback(event, ProviderEnum.KEYCLOAK, oauthUser, role);
-      return sendRedirect(event, "/");
-    },
-  })(event);
+  return oauthHandler(event);
 });

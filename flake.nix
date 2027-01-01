@@ -13,7 +13,7 @@
     pname = "shuttr";
     version = "0.0.1";
     src = nixpkgs.lib.cleanSource ./.;
-    hash = "sha256-2zqivc7yzu0o7fi+k1GTfJC28+fSu0ntFqzL0ko+juQ=";
+    hash = "sha256-7slDN6nNLtwZApvsTLeYSZWpDgjSkJVGjrM4CRultPs=";
 
     genSystems = nixpkgs.lib.genAttrs [
       "aarch64-linux"
@@ -95,9 +95,9 @@
             description = ''
               Path of a file with extra environment variables to be loaded from disk. This file is not added to the nix store, so it can be used to pass secrets to shuttr.
 
-              To set the session password set this to a file containing:
+              To set the app secret set this to a file containing:
               ```
-              NUXT_SESSION_PASSWORD=<pass>
+              NUXT_APP_SECRET=<secret>
               ```
             '';
           };
@@ -370,12 +370,10 @@
             makeBinaryWrapper
           ];
 
-          pnpmInstallFlags = ["--shamefully-hoist"];
-
           pnpmDepsHash = hash;
           pnpmDeps = pkgs.${system}.fetchPnpmDeps {
-            inherit (finalAttrs) pname version src hash pnpmInstallFlags;
-            fetcherVersion = 2;
+            inherit (finalAttrs) pname version src hash;
+            fetcherVersion = 5;
           };
 
           buildPhase = ''

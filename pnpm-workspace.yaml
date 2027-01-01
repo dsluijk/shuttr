@@ -1,10 +1,9 @@
-ignoredBuiltDependencies:
-  - '@parcel/watcher'
-  - '@tailwindcss/oxide'
-  - esbuild
-  - unrs-resolver
-  - vue-demi
+allowBuilds:
+  "@tailwindcss/oxide": false
+  esbuild: false
+  exifreader: true
+  sharp: true
+  unrs-resolver: false
+  vue-demi: false
 
-onlyBuiltDependencies:
-  - exifreader
-  - sharp
+minimumReleaseAgeStrict: true

@@ -1,3 +1,22 @@
+// Shuttr's own settings next to the nuxt-auth-utils ones, read through `useProviderSettings`.
+// Declared outside the config object, as the module types `runtimeConfig.oauth` without them.
+const oauth = {
+  authentik: {
+    displayName: "Authentik",
+    groups: {
+      admin: "",
+      publisher: "",
+    },
+  },
+  keycloak: {
+    displayName: "Keycloak",
+    groups: {
+      admin: "",
+      publisher: "",
+    },
+  },
+};
+
 export default defineNuxtConfig({
   modules: [
     "@nuxt/eslint",
@@ -30,22 +49,7 @@ export default defineNuxtConfig({
     debug: {
       timings: false,
     },
-    oauth: {
-      authentik: {
-        displayName: "Authentik",
-        groups: {
-          admin: "",
-          publisher: "",
-        },
-      },
-      keycloak: {
-        displayName: "Keycloak",
-        groups: {
-          admin: "",
-          publisher: "",
-        },
-      },
-    },
+    oauth,
     storage: {
       type: "file",
       thumb: {
