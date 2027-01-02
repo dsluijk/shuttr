@@ -112,6 +112,17 @@
         >
           Download
         </UButton>
+        <ClientOnly>
+          <UButton
+            v-if="shareUrl"
+            icon="i-lucide-share-2"
+            color="neutral"
+            variant="subtle"
+            @click="sharePhoto"
+          >
+            Share
+          </UButton>
+        </ClientOnly>
         <UButton
           v-if="loggedIn"
           icon="i-lucide-heart"
@@ -138,6 +149,7 @@ dayjs.extend(utc);
 const open = ref(false);
 const photo =
   defineModel<SerializeObject<Omit<typeof Photo.$inferSelect, "location">>>();
+const props = defineProps<{ shareUrl?: string }>();
 const emit = defineEmits<{ moveLeft: []; moveRight: [] }>();
 
 const { loggedIn } = useUserSession();
@@ -147,6 +159,31 @@ const toggleFavorite = () => {
   if (!photo.value) return;
   toggle(photo.value.id);
 };
+
+const toast = useToast();
+const { share, isSupported: shareSupported } = useShare();
+const { copy } = useClipboard({ legacy: true });
+const sharePhoto = async () => {
+  if (!props.shareUrl) return;
+
+  const url = new URL(props.shareUrl, location.origin).href;
+  if (shareSupported.value) {
+    share({ title: photo.value?.fileName ?? "", url });
+    return;
+  }
+
+  await copy(url);
+  toast.add({
+    title: "Link copied",
+    description: "The link to this photo is on your clipboard.",
+    icon: "i-lucide-link",
+  });
+};
+
+// A photo that's already set on mount comes from a deep link.
+onMounted(() => {
+  open.value = !!photo.value;
+});
 
 watch(open, (isOpen) => {
   if (!isOpen) {

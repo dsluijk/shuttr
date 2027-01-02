@@ -8,6 +8,12 @@
     <UPageBody class="mt-0">
       <PhotoGrid
         :photos="photos"
+        :shareLink="
+          (photo) =>
+            photo.albumSharingAllowed
+              ? `/${photo.albumSlug}?photo=${photo.id}`
+              : undefined
+        "
         emptyIcon="i-lucide-heart-off"
         emptyTitle="No favorites yet"
         emptyDescription="Favorite a photo in any album and it will show up here."
