@@ -116,6 +116,12 @@
     <UPageBody class="mt-0">
       <PhotoGrid
         :photos="album.photos"
+        :shareLink="
+          (photo) =>
+            album?.sharingAllowed
+              ? `/${album.slug}?photo=${photo.id}`
+              : undefined
+        "
         emptyDescription="It looks like there aren't any photos in this album."
       />
     </UPageBody>
@@ -132,15 +138,25 @@ if (!album.value) {
   throw createError({ statusCode: 404, statusMessage: "Album Not Found" });
 }
 
+// Deep links to a photo preview that photo instead of the cover.
+const ogImage = computed(() => {
+  if (!album.value) return undefined;
+
+  const photo = album.value.photos.find((p) => p.id === route.query.photo);
+  if (photo) return `/photo/${album.value.id}/${photo.id}/large`;
+
+  return album.value.cover
+    ? `/photo/${album.value.id}/${album.value.cover.id}/thumb`
+    : undefined;
+});
+
 useSeoMeta({
   title: album.value.title,
   ogTitle: album.value.title,
   description: album.value.description,
   ogDescription: album.value.description,
-  ogImage: album.value.cover
-    ? `/photo/${album.value.id}/${album.value.cover.id}/thumb`
-    : undefined,
-  twitterCard: album.value.cover ? "summary_large_image" : undefined,
+  ogImage,
+  twitterCard: () => (ogImage.value ? "summary_large_image" : undefined),
 });
 
 const { share, isSupported: shareSupported } = useShare();

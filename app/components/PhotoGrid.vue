@@ -58,20 +58,26 @@
 
   <PhotoModal
     v-model="openPhoto"
+    :shareUrl="openPhoto ? shareLink?.(openPhoto) : undefined"
     @move-left="() => changeModal(true)"
     @move-right="() => changeModal()"
   />
 </template>
 
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+  generic="
+    T extends SerializeObject<Omit<typeof Photo.$inferSelect, 'location'>>
+  "
+>
 import type { photo as Photo } from "~~/server/database/schema";
 import type { SerializeObject } from "nitropack";
 
-type GridPhoto = SerializeObject<Omit<typeof Photo.$inferSelect, "location">>;
-
 const props = withDefaults(
   defineProps<{
-    photos: GridPhoto[];
+    photos: T[];
+    shareLink?: (photo: T) => string | undefined;
     emptyIcon?: string;
     emptyTitle?: string;
     emptyDescription?: string;
@@ -93,7 +99,50 @@ const lanes = computed(() =>
   Math.max(1, Math.min(3, Math.floor(width.value / 300))),
 );
 
-const openPhoto = ref<GridPhoto | undefined>(undefined);
+const route = useRoute();
+const router = useRouter();
+
+// The open photo lives in the `?photo=` query, so it can be linked to.
+// Opening pushes a history entry and prev/next replaces it, so Back closes the modal.
+const openPhoto = computed<T | undefined>({
+  get: () => props.photos.find((photo) => photo.id === route.query.photo),
+  set: (photo) => {
+    const { photo: _photo, ...query } = route.query;
+
+    // Only entries pushed here are flagged, replace keeps the current state.
+    if (photo) {
+      const newQuery = { ...query, photo: photo.id };
+      return openPhoto.value
+        ? router.replace({ query: newQuery })
+        : router.push({ query: newQuery, state: { photoModal: true } });
+    }
+
+    // Going back rather than replacing keeps Back and close in sync.
+    if (window.history.state?.photoModal) return router.back();
+    return router.replace({ query });
+  },
+});
+
+onMounted(() => {
+  // Drop a `?photo=` that doesn't match any photo in this grid.
+  if (route.query.photo && !openPhoto.value) {
+    const { photo: _photo, ...query } = route.query;
+    router.replace({ query });
+  }
+});
+
+// Bring the last viewed photo into view when the modal closes.
+watch(openPhoto, async (photo, previous) => {
+  if (photo || !previous) return;
+
+  const index = props.photos.findIndex((p) => p.id === previous.id);
+  if (index === -1) return;
+
+  await nextTick();
+  const item = scrollArea.value?.$el?.querySelector(`[data-index="${index}"]`);
+  if (item) item.scrollIntoView({ block: "center" });
+  else scrollArea.value?.virtualizer?.scrollToIndex(index, { align: "center" });
+});
 
 const changeModal = (backwards: boolean = false) => {
   if (openPhoto.value === undefined || props.photos.length === 0) return;

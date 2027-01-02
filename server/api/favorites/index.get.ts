@@ -19,7 +19,11 @@ export default defineEventHandler(async (event) => {
 
   const db = useDrizzle();
   return await db
-    .select(photoColumns)
+    .select({
+      ...photoColumns,
+      albumSlug: tables.album.slug,
+      albumSharingAllowed: tables.album.sharingAllowed,
+    })
     .from(tables.favorite)
     .innerJoin(tables.photo, eq(tables.photo.id, tables.favorite.photoId))
     .innerJoin(tables.album, eq(tables.album.id, tables.photo.album))
